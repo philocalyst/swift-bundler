@@ -32,7 +32,10 @@ swiftXcodebuildBuildPhase() {
     concatTo flagsArray swiftXcodebuildFlags
 
     echoCmd 'swift-xcodebuild flags' "${flagsArray[@]}"
-    swift-xcodebuild "${flagsArray[@]}"
+    # swift-build, like xcodebuild, takes environment variables as build
+    # settings. stdenv's LD=ld (the linker) would become Xcode's LD (the
+    # linker *driver*, normally clang), which gets driver flags ld rejects.
+    env -u LD -u LDPLUSPLUS swift-xcodebuild "${flagsArray[@]}"
 
     runHook postBuild
 }
