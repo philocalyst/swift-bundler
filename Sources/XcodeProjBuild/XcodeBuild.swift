@@ -204,7 +204,7 @@ public enum XcodeBuild {
     let fallbacks = ToolFallback.overrides(adding: overrides)
     overrides = fallbacks.overrides
     fallbacks.notes.forEach(log)
-    if translated.containsMetalSources && !ToolFallback.isAvailable("metal") {
+    if translated.compilesMetal(targets) && !ToolFallback.isAvailable("metal") {
       // Not a fallback: whether shipping .metal sources works depends on
       // the code (it must compile them at runtime), so only the caller knows.
       log(

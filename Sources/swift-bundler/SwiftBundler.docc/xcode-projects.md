@@ -83,8 +83,9 @@ Tools, a swift.org toolchain or Nix, some aren't, so builds adapt:
 
 - Steps that only check or speed up the build are turned off when their tool
   is missing: module verification (`modules-verifier`) and the SDK stat cache
-  (`clang-stat-cache`). A note says so, and setting `ENABLE_MODULE_VERIFIER`
-  or `SDK_STAT_CACHE_ENABLE` yourself always wins.
+  (`clang-stat-cache`). A note says so. Passing `ENABLE_MODULE_VERIFIER` or
+  `SDK_STAT_CACHE_ENABLE` as an override (`NAME=value`) always wins; values
+  set in the project are overridden, since the step would fail anyway.
 - DocC catalogs (`.docc`) are left out of Compile Sources. Plain builds never
   use them, but swift-build looks for `docc` as soon as a target has one.
 - Metal shaders can't be compiled without Xcode's Metal toolchain. If the code

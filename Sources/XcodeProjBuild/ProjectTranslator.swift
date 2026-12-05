@@ -148,8 +148,7 @@
               name: file.name,
               path: filePath,
               sourceTree: Self.sourceTree(file.sourceTree),
-              fileType: pifFileType(
-                file.explicitFileType ?? file.lastKnownFileType ?? FileTypes.identifier(forPath: filePath)),
+              fileType: pifFileType(Self.xcodeFileType(of: file)),
               // Children of a variant group are its localisations; their
               // names are the region (`en`, `Base`).
               regionVariantName: inVariantGroup ? file.name : nil
@@ -159,6 +158,13 @@
           diagnose(.warning, "Skipping unsupported file element \(type(of: element)) '\(element.path ?? element.uuid)'")
           return nil
       }
+    }
+
+    /// A file reference's Xcode file type, as Xcode resolves it: an explicit
+    /// type beats the last known one, and the extension is the fallback.
+    static func xcodeFileType(of file: PBXFileReference) -> String {
+      file.explicitFileType ?? file.lastKnownFileType
+        ?? FileTypes.identifier(forPath: file.path ?? file.name ?? "")
     }
 
     /// The file type swift-build sees for a reference of Xcode type `type`.
@@ -646,8 +652,7 @@
     private func removeSources(ofType fileType: String, from phases: inout [PIF.BuildPhase]) -> [PIF.BuildFile] {
       var matching: Set<PIF.GUID> = []
       for file in loaded.project.mainGroup.map(Self.fileReferences) ?? [] {
-        let type = file.lastKnownFileType ?? file.explicitFileType ?? FileTypes.identifier(forPath: file.path ?? "")
-        if type == fileType { matching.insert(loaded.guid(file)) }
+        if Self.xcodeFileType(of: file) == fileType { matching.insert(loaded.guid(file)) }
       }
       for file in synchronizedFolders.values.joined() where file.fileType == fileType {
         matching.insert(file.guid)

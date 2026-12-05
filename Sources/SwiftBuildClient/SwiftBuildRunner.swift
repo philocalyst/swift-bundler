@@ -67,7 +67,9 @@ public struct SwiftBuildRunner: Sendable {
     // swbuild exits 0 only for a successful build, but also exits 0 for an
     // unknown command, so require an explicit successful completion too.
     if process.terminationStatus != 0 || renderer.result != "ok" {
-      var errors = renderer.errors
+      // Legacy diagnostics carry no severity, so they only explain a failure
+      // that nothing else did.
+      var errors = renderer.errors.isEmpty ? renderer.unmatchedLegacyMessages : renderer.errors
       if errors.isEmpty, renderer.result == nil {
         errors.append("swbuild didn't report a build result")
       }
@@ -140,6 +142,8 @@ final class EventRenderer: @unchecked Sendable {
   private var taskDescriptions: [Int: String] = [:]
   private var tasksWithErrors: Set<Int> = []
   private var renderedMessages: Set<String> = []
+  /// Legacy diagnostics with no structured counterpart (severity unknown).
+  private(set) var unmatchedLegacyMessages: [String] = []
 
   static let severities: Set<String> = ["error", "warning", "note", "remark"]
 
@@ -206,6 +210,7 @@ final class EventRenderer: @unchecked Sendable {
         // Only show those that weren't already rendered.
         guard let message = event["message"] as? String, !renderedMessages.contains(message) else { return }
         log(message)
+        unmatchedLegacyMessages.append(message)
       case "buildCompleted":
         result = event["result"] as? String
         log("** BUILD \(result == "ok" ? "SUCCEEDED" : (result ?? "FINISHED").uppercased()) **")

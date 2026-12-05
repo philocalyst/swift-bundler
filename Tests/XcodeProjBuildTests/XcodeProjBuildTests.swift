@@ -266,6 +266,7 @@ final class LockedLines: @unchecked Sendable {
     renderer.handle(.event(["kind": "targetDiagnostic", "message": "only in the legacy stream"]))
     #expect(lines.value == ["error: docc is not absolute", "only in the legacy stream"])
     #expect(renderer.errors == ["error: docc is not absolute"])
+    #expect(renderer.unmatchedLegacyMessages == ["only in the legacy stream"])
   }
 
   @Test func disablesStepsWhoseXcodeToolsAreMissing() {
