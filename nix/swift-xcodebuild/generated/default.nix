@@ -12,7 +12,7 @@
     "JSONUtilities" = "sha256-jl8XfgoB5IX0qwwDtzcWgK0u3SNG2HfrPoEb2a6/mlA=";
     "libjpegturbo" = "sha256-/f0J9vuPiVOVaaziBj9mJIWqMPZmX2P8Qs0Zk11xW6I=";
     "libpng" = "sha256-tKkRp5Fc2KUe+Ip6ESm2mkau+ApbsXP/TCaazGu9/pY=";
-    "libwebp" = "sha256-Y3h2HQNde8jIhf0cjleFRo7mGH9lJdTWubGdFaywJtc=";
+    "libwebp" = "sha256-/Baa5wVG92FVQVnyKHnW2L21QNUNoN6LkUj+oyQIVZQ=";
     "PathKit" = "sha256-ewxTC1kpu6PXhwamCxYfI50ooYO1SIU0+IXH2tc/uv4=";
     "Rainbow" = "sha256-LV0vKXG+jIRZafZjYY3rgNwA9CMHCFqdSfdPJNEiIaI=";
     "Spectre" = "sha256-fipGRIgw+jV7Wrxa+xivRk7YMyxDhGFB6SHIHscrmV8=";

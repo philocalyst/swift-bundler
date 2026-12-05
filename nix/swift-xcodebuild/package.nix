@@ -44,6 +44,8 @@ lib.warnIf (lib.versionOlder swift-build.version "6.4.1")
       ../../Package.swift
       ../../Package.resolved
       ../../Sources
+      # SwiftPM checks every target's sources exist, test targets included
+      ../../Tests
     ];
   };
 
