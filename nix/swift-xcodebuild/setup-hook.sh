@@ -41,7 +41,7 @@ swiftXcodebuildBuildPhase() {
 _swiftXcodebuildFixId() {
     local binary
     binary=$(readlink -f "$1")
-    # Static libraries and frameworks have no id to fix.
+    # Only dylibs (including framework binaries) have an id; skip the rest.
     [ -n "$(otool -D "$binary" 2>/dev/null | tail -n +2)" ] || return 0
     install_name_tool -id "$binary" "$binary"
 }

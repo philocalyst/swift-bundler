@@ -21,12 +21,18 @@
   swiftpm2nix,
   swiftPackages,
   makeBinaryWrapper,
+  # Releases before 6.4.1 deadlock while probing clang
+  # (swiftlang/swift-build#1315).
+  swift-build ? swiftPackages.swift-build,
 }:
 
 let
   generated = swiftpm2nix.helpers ./generated;
 in
-stdenv.mkDerivation {
+lib.warnIf (lib.versionOlder swift-build.version "6.4.1")
+  "swift-xcodebuild: swift-build ${swift-build.version} can hang while probing clang; use 6.4.1 or newer"
+  stdenv.mkDerivation
+{
   pname = "swift-xcodebuild";
   version = "0-unstable";
 
@@ -63,7 +69,7 @@ stdenv.mkDerivation {
 
     install -Dm755 "$(swiftpmBinPath)/swift-xcodebuild" "$out/bin/swift-xcodebuild"
     wrapProgram "$out/bin/swift-xcodebuild" \
-      --set-default SWBUILD ${lib.getExe' swiftPackages.swift-build "swbuild"}
+      --set-default SWBUILD ${lib.getExe' swift-build "swbuild"}
 
     runHook postInstall
   '';
