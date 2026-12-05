@@ -35,6 +35,11 @@ let package = Package(
     .library(name: "SwiftBundlerRuntime", targets: ["SwiftBundlerRuntime"]),
     .library(name: "SwiftBundlerBuilders", targets: ["SwiftBundlerBuilders"]),
     .plugin(name: "SwiftBundlerCommandPlugin", targets: ["SwiftBundlerCommandPlugin"]),
+    // Prototype xcodeproj support built on swift-build (see issue #284). The
+    // builder plugs into `[builders]`; swift-xcodebuild is the same pipeline
+    // as a standalone, xcodebuild-flavoured command line tool.
+    .executable(name: "XcodeProjBuilder", targets: ["XcodeProjBuilder"]),
+    .executable(name: "swift-xcodebuild", targets: ["swift-xcodebuild"]),
   ],
   dependencies: [
     .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.7.1"),
@@ -220,6 +225,50 @@ let package = Package(
           condition: .when(platforms: [.linux])
         )
       ]
+    ),
+
+    // MARK: xcodeproj support (prototype, see issue #284)
+    //
+    // swift-build is driven as a separate process (`swbuild`) through PIF files
+    // rather than linked in. That keeps swift-build's toolchain and deployment
+    // target requirements out of Swift Bundler, and lets packagers (e.g. Nix)
+    // supply their own patched swift-build. See SwiftBuildClient/README.md.
+
+    // Dependency-free model of swift-build's wire formats (PIF and build
+    // requests), plus locating, provisioning and running `swbuild`.
+    .target(name: "SwiftBuildClient", exclude: ["README.md"]),
+    // Translates Xcode projects/workspaces into PIF and drives builds of them.
+    .target(
+      name: "XcodeProjBuild",
+      dependencies: [
+        "SwiftBuildClient",
+        .product(
+          name: "XcodeProj",
+          package: "XcodeProj",
+          condition: .when(platforms: [.macOS, .linux])
+        ),
+        .product(
+          name: "PathKit",
+          package: "PathKit",
+          condition: .when(platforms: [.macOS, .linux])
+        ),
+      ]
+    ),
+    .executableTarget(
+      name: "swift-xcodebuild",
+      dependencies: [
+        "XcodeProjBuild",
+        .product(name: "ArgumentParser", package: "swift-argument-parser"),
+      ]
+    ),
+    .executableTarget(
+      name: "XcodeProjBuilder",
+      dependencies: ["XcodeProjBuild", "SwiftBundlerBuilders"]
+    ),
+    .testTarget(
+      name: "XcodeProjBuildTests",
+      dependencies: ["XcodeProjBuild", "SwiftBuildClient"],
+      resources: [.copy("Fixtures")]
     ),
 
     .target(

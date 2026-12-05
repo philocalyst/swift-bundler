@@ -293,7 +293,8 @@ enum ProjectBuilder {
           builders: packageConfiguration.builders,
           packageDirectory: context.projectDirectory,
           scratchDirectory: projectScratchDirectory,
-          swiftToolchain: swiftToolchain
+          swiftToolchain: swiftToolchain,
+          buildContext: context
         )
       } catch {
         throw Error(.failedToBuildProject(name: projectName), cause: error)
@@ -626,7 +627,8 @@ enum ProjectBuilder {
     builders: [String: BuilderConfiguration.Flat],
     packageDirectory: URL,
     scratchDirectory: ScratchDirectoryStructure,
-    swiftToolchain: URL?
+    swiftToolchain: URL?,
+    buildContext: GenericBuildContext
   ) async throws(Error) {
     try await checkoutSource(
       source,
@@ -651,7 +653,8 @@ enum ProjectBuilder {
     try await runBuilder(
       builtBuilder,
       for: configuration,
-      scratchDirectory: scratchDirectory
+      scratchDirectory: scratchDirectory,
+      buildContext: buildContext
     )
   }
 
@@ -695,10 +698,15 @@ enum ProjectBuilder {
   static func runBuilder(
     _ builder: URL,
     for configuration: ProjectConfiguration.Flat,
-    scratchDirectory: ScratchDirectoryStructure
+    scratchDirectory: ScratchDirectoryStructure,
+    buildContext: GenericBuildContext
   ) async throws(Error) {
     let context = _BuilderContextImpl(
-      buildDirectory: scratchDirectory.build
+      buildDirectory: scratchDirectory.build,
+      products: configuration.products.keys.sorted(),
+      configuration: buildContext.configuration.rawValue,
+      platform: buildContext.platform.rawValue,
+      architectures: buildContext.architectures.map(\.rawValue)
     )
 
     let inputPipe = Pipe()

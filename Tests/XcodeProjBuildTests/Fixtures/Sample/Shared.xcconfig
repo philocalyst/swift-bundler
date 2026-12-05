@@ -1,0 +1,3 @@
+// Applied to every configuration of the project (baseConfigurationReference).
+MACOSX_DEPLOYMENT_TARGET = 13.0
+GCC_PREPROCESSOR_DEFINITIONS = $(inherited) SAMPLE_FROM_XCCONFIG=1
