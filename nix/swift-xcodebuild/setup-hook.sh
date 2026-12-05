@@ -26,6 +26,9 @@ swiftXcodebuildBuildPhase() {
         -derivedDataPath "$NIX_BUILD_TOP/swift-xcodebuild/DerivedData"
         -productsPath "$NIX_BUILD_TOP/swift-xcodebuild/Products"
         CODE_SIGNING_ALLOWED=NO
+        # Nix packages are per system (and its compiler-rt is single-arch),
+        # while Release configurations usually build universal binaries.
+        "ARCHS=$(uname -m)"
         # Room for install_name_tool to write store paths into binaries.
         'OTHER_LDFLAGS=$(inherited) -headerpad_max_install_names'
     )

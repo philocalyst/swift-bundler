@@ -34,6 +34,16 @@ struct ToolFallback: Sendable {
       condition: .missing(tool: "clang-stat-cache"), setting: "SDK_STAT_CACHE_ENABLE", value: "NO",
       consequence: "the SDK stat cache is disabled"
     ),
+    // Text-based stubs (.tbd) of dylibs and frameworks, as swift-build's own
+    // non-Apple platforms do without tapi.
+    ToolFallback(
+      condition: .missing(tool: "tapi"), setting: "GENERATE_TEXT_BASED_STUBS", value: "NO",
+      consequence: "no .tbd stubs are generated"
+    ),
+    ToolFallback(
+      condition: .missing(tool: "tapi"), setting: "GENERATE_INTERMEDIATE_TEXT_BASED_STUBS", value: "NO",
+      consequence: "dependents don't link against intermediate .tbd stubs"
+    ),
     ToolFallback(
       condition: .nonAppleClang, setting: "GCC_PRECOMPILE_PREFIX_HEADER", value: "NO",
       consequence: "prefix headers are included rather than precompiled"
@@ -49,13 +59,15 @@ struct ToolFallback: Sendable {
   ) -> (overrides: [String: String], notes: [String]) {
     var result = overrides
     var notes: [String] = []
-    // Probing clang runs it, so do it at most once, and only if needed.
+    // Probes run tools, so each happens at most once, and only if needed.
+    var available: [String: Bool] = [:]
     var appleClang: Bool?
     for fallback in all where overrides[fallback.setting] == nil {
       let reason: String?
       switch fallback.condition {
         case .missing(let tool):
-          reason = isAvailable(tool) ? nil : "\(tool) not found (it ships with Xcode)"
+          if available[tool] == nil { available[tool] = isAvailable(tool) }
+          reason = available[tool]! ? nil : "\(tool) not found (it ships with Xcode)"
         case .nonAppleClang:
           if appleClang == nil { appleClang = isAppleClang() }
           reason = appleClang! ? nil : "clang isn't Apple clang"

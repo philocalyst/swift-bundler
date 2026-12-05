@@ -82,8 +82,8 @@ Xcode projects assume Xcode's tools are present. With only the Command Line
 Tools, a swift.org toolchain or Nix, some aren't, so builds adapt:
 
 - Steps that only check or speed up the build are turned off when their tool
-  is missing: module verification (`modules-verifier`) and the SDK stat cache
-  (`clang-stat-cache`).
+  is missing: module verification (`modules-verifier`), the SDK stat cache
+  (`clang-stat-cache`) and text-based stubs (`tapi`).
 - With an upstream (non-Apple) clang, as in Nix, prefix headers are included
   instead of precompiled: upstream clang rejects precompiling them for
   framework targets.

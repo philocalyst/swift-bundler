@@ -92,7 +92,7 @@ as with xcodebuild.
 
 swift-build runs a few tools that ship only with Xcode. `ToolFallback` (in
 XcodeProjBuild) turns off the optional steps whose tool is missing
-(`ENABLE_MODULE_VERIFIER`, `SDK_STAT_CACHE_ENABLE`), and avoids precompiled prefix
+(`ENABLE_MODULE_VERIFIER`, `SDK_STAT_CACHE_ENABLE`, `GENERATE_*TEXT_BASED_STUBS`), and avoids precompiled prefix
 headers (`GCC_PRECOMPILE_PREFIX_HEADER`) with upstream clang, which compiles a
 header built with `-fmodule-name` as a C++20 module interface. It uses command-line
 overrides, unless the caller passed those settings itself. That beats the

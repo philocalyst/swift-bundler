@@ -270,15 +270,21 @@ final class LockedLines: @unchecked Sendable {
   }
 
   @Test func disablesStepsWhoseXcodeToolsAreMissing() {
-    let onlyStatCache = { (tool: String) in tool == "clang-stat-cache" }
-    let (overrides, notes) = ToolFallback.overrides(adding: [:], isAvailable: onlyStatCache, isAppleClang: { true })
+    let noVerifier = { (tool: String) in tool != "modules-verifier" }
+    let (overrides, notes) = ToolFallback.overrides(adding: [:], isAvailable: noVerifier, isAppleClang: { true })
     #expect(overrides == ["ENABLE_MODULE_VERIFIER": "NO"])
     #expect(notes.count == 1)
 
-    // Explicit settings always win.
+    // Explicit settings always win; each tool is probed once.
+    var probed: [String] = []
     let explicit = ToolFallback.overrides(
-      adding: ["ENABLE_MODULE_VERIFIER": "YES"], isAvailable: { _ in false }, isAppleClang: { true })
-    #expect(explicit.overrides == ["ENABLE_MODULE_VERIFIER": "YES", "SDK_STAT_CACHE_ENABLE": "NO"])
+      adding: ["ENABLE_MODULE_VERIFIER": "YES"], isAvailable: { probed.append($0); return false }, isAppleClang: { true })
+    #expect(
+      explicit.overrides == [
+        "ENABLE_MODULE_VERIFIER": "YES", "SDK_STAT_CACHE_ENABLE": "NO",
+        "GENERATE_TEXT_BASED_STUBS": "NO", "GENERATE_INTERMEDIATE_TEXT_BASED_STUBS": "NO",
+      ])
+    #expect(probed == ["clang-stat-cache", "tapi"])
   }
 
   @Test func avoidsPrecompiledPrefixHeadersWithUpstreamClang() {
