@@ -43,8 +43,9 @@ lib.warnIf (lib.versionOlder swift-build.version "6.4.1")
     fileset = lib.fileset.unions [
       ../../Package.swift
       ../../Package.resolved
+      # SwiftPM checks that every target has sources, even ones not built
       ../../Sources
-      # SwiftPM checks every target's sources exist, test targets included
+      ../../Plugins
       ../../Tests
     ];
   };

@@ -92,7 +92,9 @@ as with xcodebuild.
 
 swift-build runs a few tools that ship only with Xcode. `ToolFallback` (in
 XcodeProjBuild) turns off the optional steps whose tool is missing
-(`ENABLE_MODULE_VERIFIER`, `SDK_STAT_CACHE_ENABLE`) with command-line
+(`ENABLE_MODULE_VERIFIER`, `SDK_STAT_CACHE_ENABLE`), and avoids precompiled prefix
+headers (`GCC_PRECOMPILE_PREFIX_HEADER`) with upstream clang, which compiles a
+header built with `-fmodule-name` as a C++20 module interface. It uses command-line
 overrides, unless the caller passed those settings itself. That beats the
 project's own values on purpose: the step can't run without its tool. DocC catalogs are dropped during translation, because swift-build
 resolves `docc` for any target that has one, even when it isn't building

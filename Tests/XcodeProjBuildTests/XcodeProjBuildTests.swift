@@ -271,13 +271,26 @@ final class LockedLines: @unchecked Sendable {
 
   @Test func disablesStepsWhoseXcodeToolsAreMissing() {
     let onlyStatCache = { (tool: String) in tool == "clang-stat-cache" }
-    let (overrides, notes) = ToolFallback.overrides(adding: [:], isAvailable: onlyStatCache)
+    let (overrides, notes) = ToolFallback.overrides(adding: [:], isAvailable: onlyStatCache, isAppleClang: { true })
     #expect(overrides == ["ENABLE_MODULE_VERIFIER": "NO"])
     #expect(notes.count == 1)
 
     // Explicit settings always win.
-    let explicit = ToolFallback.overrides(adding: ["ENABLE_MODULE_VERIFIER": "YES"], isAvailable: { _ in false })
+    let explicit = ToolFallback.overrides(
+      adding: ["ENABLE_MODULE_VERIFIER": "YES"], isAvailable: { _ in false }, isAppleClang: { true })
     #expect(explicit.overrides == ["ENABLE_MODULE_VERIFIER": "YES", "SDK_STAT_CACHE_ENABLE": "NO"])
+  }
+
+  @Test func avoidsPrecompiledPrefixHeadersWithUpstreamClang() {
+    // Nix's clang is upstream LLVM's.
+    let upstream = ToolFallback.overrides(adding: [:], isAvailable: { _ in true }, isAppleClang: { false })
+    #expect(upstream.overrides == ["GCC_PRECOMPILE_PREFIX_HEADER": "NO"])
+
+    var probes = 0
+    let apple = ToolFallback.overrides(
+      adding: [:], isAvailable: { _ in true }, isAppleClang: { probes += 1; return true })
+    #expect(apple.overrides.isEmpty)
+    #expect(probes == 1)
   }
 
   @Test func parsesToolchainVersions() {
