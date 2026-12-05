@@ -12,7 +12,9 @@
 # swift-argument-parser) are compiled. Regenerate ./generated after changing
 # Package.resolved:
 #
-#   swift package resolve && nix run nixpkgs#swiftpm2nix -- && mv nix/generated nix/swift-xcodebuild/
+#   nix shell nixpkgs#swift nixpkgs#swiftpm nixpkgs#swiftpm2nix -c sh -c \
+#     'swift package resolve && swiftpm2nix'
+#   mv nix/default.nix nix/workspace-state.json nix/swift-xcodebuild/generated/
 {
   lib,
   stdenv,
