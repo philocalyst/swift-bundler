@@ -72,6 +72,27 @@ setting overrides and the `build`, `install` and `clean` actions, plus:
 - `-productsPath <dir>`: copy the built products into `<dir>`.
 - `-dumpPIF <file>`: write the translated project instead of building.
 - `-json`: print the built products (or `-list`) as JSON.
+- `-metalSources copy`: copy `.metal` files into the product's resources
+  instead of compiling them (see below).
+- `-includeDocumentationCatalogs`: keep DocC catalogs (see below).
+
+## Building without Xcode
+
+Xcode projects assume Xcode's tools are present. With only the Command Line
+Tools, a swift.org toolchain or Nix, some aren't, so builds adapt:
+
+- Steps that only check or speed up the build are turned off when their tool
+  is missing: module verification (`modules-verifier`) and the SDK stat cache
+  (`clang-stat-cache`). A note says so, and setting `ENABLE_MODULE_VERIFIER`
+  or `SDK_STAT_CACHE_ENABLE` yourself always wins.
+- DocC catalogs (`.docc`) are left out of Compile Sources. Plain builds never
+  use them, but swift-build looks for `docc` as soon as a target has one.
+- Metal shaders can't be compiled without Xcode's Metal toolchain. If the code
+  compiles them at runtime (`newLibraryWithSource:`), pass
+  `-metalSources copy` to ship the `.metal` sources as resources instead (for
+  `XcodeProjBuilder`, set `XCODEPROJ_BUILDER_METAL_SOURCES=copy` when running
+  Swift Bundler). This changes what the product contains, so it's never
+  automatic.
 
 ## Where swift-build comes from
 
@@ -91,7 +112,7 @@ by kind, with frameworks in `Library/Frameworks`:
 stdenv.mkDerivation {
   # ...
   nativeBuildInputs = [ swift-xcodebuild ];
-  swiftXcodebuildFlags = [ "-target" "Syphon" "-configuration" "Release" ];
+  swiftXcodebuildFlags = [ "-target" "Syphon" "-configuration" "Release" "-metalSources" "copy" ];
 }
 ```
 
@@ -99,4 +120,5 @@ stdenv.mkDerivation {
 
 - Swift package dependencies of Xcode targets aren't supported yet. Targets
   using them fail with an explanatory error.
-- Metal shaders need the Metal toolchain, which ships with Xcode.
+- Compiling Metal shaders needs the Metal toolchain, which ships with Xcode.
+- There's no `docbuild` action.

@@ -83,5 +83,16 @@ as with xcodebuild.
   which is how Xcode does it.
 - Configuration files referenced from inside synchronised folders (Xcode 16's
   `baseConfigurationReferenceAnchor`), pending support in XcodeProj.
-- Metal shaders when the Metal toolchain isn't installed. It's part of Xcode,
-  not the Command Line Tools.
+- Compiling Metal shaders when the Metal toolchain isn't installed. It's part
+  of Xcode, not the Command Line Tools. `MetalSources.copy` ships the sources
+  instead, retyped as `text` so that swift-build's build rules (which apply in
+  Copy Bundle Resources too) copy rather than compile them.
+
+## Xcode-only tools
+
+swift-build runs a few tools that ship only with Xcode. `ToolFallback` (in
+XcodeProjBuild) turns off the optional steps whose tool is missing
+(`ENABLE_MODULE_VERIFIER`, `SDK_STAT_CACHE_ENABLE`) unless the caller set
+them. DocC catalogs are dropped during translation, because swift-build
+resolves `docc` for any target that has one, even when it isn't building
+documentation.

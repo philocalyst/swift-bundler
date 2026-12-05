@@ -21,8 +21,16 @@ public enum XcodeProjTranslator {
       case copy
     }
 
-    public init(metalSources: MetalSources = .compile) {
+    /// Whether to keep DocC catalogs (`.docc`) in Compile Sources.
+    ///
+    /// Off by default: plain builds never use them, yet swift-build looks
+    /// for `docc` (which only ships with Xcode) as soon as a target has
+    /// one, failing with "docc is not absolute" elsewhere.
+    public var includeDocumentationCatalogs = false
+
+    public init(metalSources: MetalSources = .compile, includeDocumentationCatalogs: Bool = false) {
       self.metalSources = metalSources
+      self.includeDocumentationCatalogs = includeDocumentationCatalogs
     }
   }
 

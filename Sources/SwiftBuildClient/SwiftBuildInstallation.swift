@@ -93,7 +93,7 @@ public struct SwiftBuildInstallation: Sendable, Hashable {
     #endif
   }
 
-  static func searchPath(_ environment: [String: String]) -> [URL] {
+  public static func searchPath(_ environment: [String: String]) -> [URL] {
     #if os(Windows)
       let separator: Character = ";"
     #else

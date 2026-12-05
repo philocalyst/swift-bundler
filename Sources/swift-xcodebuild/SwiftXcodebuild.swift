@@ -72,6 +72,11 @@ struct SwiftXcodebuild: ParsableCommand {
       """)
   var metalSources: XcodeProjTranslator.Options.MetalSources = .compile
 
+  @Flag(
+    name: .customLong("includeDocumentationCatalogs", withSingleDash: true),
+    help: "Keep DocC catalogs in Compile Sources (needs docc, which ships with Xcode).")
+  var includeDocumentationCatalogs = false
+
   @Option(
     name: .customLong("dumpPIF", withSingleDash: true),
     help: "Write the generated PIF to this path instead of building.")
@@ -145,7 +150,10 @@ struct SwiftXcodebuild: ParsableCommand {
   }
 
   var translationOptions: XcodeProjTranslator.Options {
-    XcodeProjTranslator.Options(metalSources: metalSources)
+    XcodeProjTranslator.Options(
+      metalSources: metalSources,
+      includeDocumentationCatalogs: includeDocumentationCatalogs
+    )
   }
 
   var derivedData: URL {

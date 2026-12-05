@@ -139,6 +139,7 @@ final class EventRenderer: @unchecked Sendable {
   private var taskOutput: [Int: String] = [:]
   private var taskDescriptions: [Int: String] = [:]
   private var tasksWithErrors: Set<Int> = []
+  private var renderedMessages: Set<String> = []
 
   static let severities: Set<String> = ["error", "warning", "note", "remark"]
 
@@ -191,7 +192,8 @@ final class EventRenderer: @unchecked Sendable {
       case "taskComplete":
         guard let id = event["id"] as? Int else { return }
         let output = taskOutput.removeValue(forKey: id)
-        let failed = (event["result"] as? String).map { $0 != "success" } ?? false
+        // `cancelled` tasks are collateral of another failure; don't blame them.
+        let failed = event["result"] as? String == "failed"
         guard failed else { return }
         // Show the raw output unless structured errors already explained it.
         if !tasksWithErrors.contains(id), let output, !output.isEmpty {
@@ -199,13 +201,11 @@ final class EventRenderer: @unchecked Sendable {
         }
         errors.append("\(taskDescriptions[id] ?? "A task") failed")
       case "taskDiagnostic", "targetDiagnostic", "buildDiagnostic":
-        // Unstructured diagnostics: just a message, severity included.
-        guard let message = event["message"] as? String else { return }
+        // Legacy, unstructured copies (message only, no severity) of the
+        // structured `diagnostic` events swbuild sends just before them.
+        // Only show those that weren't already rendered.
+        guard let message = event["message"] as? String, !renderedMessages.contains(message) else { return }
         log(message)
-        if message.hasPrefix("error") {
-          errors.append(message)
-          if let id = event["taskID"] as? Int { tasksWithErrors.insert(id) }
-        }
       case "buildCompleted":
         result = event["result"] as? String
         log("** BUILD \(result == "ok" ? "SUCCEEDED" : (result ?? "FINISHED").uppercased()) **")
@@ -221,6 +221,7 @@ final class EventRenderer: @unchecked Sendable {
     let location = Self.location(info["location"]).map { "\($0): " } ?? ""
     let line = "\(location)\(severity): \(message)"
     log(line)
+    renderedMessages.insert(message)
     if severity == "error" {
       errors.append(line)
       if let context = info["locationContext2"] as? [String: Any], let id = context["taskID"] as? Int {

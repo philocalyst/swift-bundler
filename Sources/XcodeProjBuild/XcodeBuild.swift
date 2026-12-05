@@ -201,6 +201,17 @@ public enum XcodeBuild {
       overrides["ARCHS"] = options.architectures.joined(separator: " ")
       overrides["ONLY_ACTIVE_ARCH"] = "NO"
     }
+    let fallbacks = ToolFallback.overrides(adding: overrides)
+    overrides = fallbacks.overrides
+    fallbacks.notes.forEach(log)
+    if translated.containsMetalSources && !ToolFallback.isAvailable("metal") {
+      // Not a fallback: whether shipping .metal sources works depends on
+      // the code (it must compile them at runtime), so only the caller knows.
+      log(
+        "warning: the Metal compiler isn't available (it ships with Xcode); if the code compiles "
+          + "its shaders at runtime, use -metalSources copy (XcodeProjTranslator.Options.metalSources)"
+      )
+    }
     let derivedData = options.derivedDataPath.standardizedFileURL
     let request = BuildRequest(
       action: options.action,

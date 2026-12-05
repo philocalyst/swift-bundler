@@ -148,8 +148,8 @@
               name: file.name,
               path: filePath,
               sourceTree: Self.sourceTree(file.sourceTree),
-              fileType: file.explicitFileType ?? file.lastKnownFileType
-                ?? FileTypes.identifier(forPath: filePath),
+              fileType: pifFileType(
+                file.explicitFileType ?? file.lastKnownFileType ?? FileTypes.identifier(forPath: filePath)),
               // Children of a variant group are its localisations; their
               // names are the region (`en`, `Base`).
               regionVariantName: inVariantGroup ? file.name : nil
@@ -159,6 +159,16 @@
           diagnose(.warning, "Skipping unsupported file element \(type(of: element)) '\(element.path ?? element.uuid)'")
           return nil
       }
+    }
+
+    /// The file type swift-build sees for a reference of Xcode type `type`.
+    ///
+    /// swift-build picks build rules by file type in every phase, Copy Bundle
+    /// Resources included, so a `.metal` file moved there would still be
+    /// compiled; as plain text it's copied as is.
+    private func pifFileType(_ type: String) -> String {
+      if options.metalSources == .copy && type == "sourcecode.metal" { return "text" }
+      return type
     }
 
     /// Expands an Xcode 16 synchronised folder into an ordinary group by
@@ -198,7 +208,7 @@
             explicitTypes[relative]
             ?? FileTypes.identifier(forPath: name, isDirectory: isDirectory.boolValue)
           files.append(SynchronizedFile(relativePath: relative, guid: guid, fileType: fileType))
-          return .file(PIF.FileReference(guid: guid, path: PIF.literal(name), fileType: fileType))
+          return .file(PIF.FileReference(guid: guid, path: PIF.literal(name), fileType: pifFileType(fileType)))
         }
       }
 
@@ -310,6 +320,9 @@
       }
       if options.metalSources == .copy {
         copyMetalSources(in: &phases, target: target)
+      }
+      if !options.includeDocumentationCatalogs {
+        _ = removeSources(ofType: "folder.documentationcatalog", from: &phases)
       }
 
       let linkedTargets = phases.flatMap(\.buildFiles).compactMap { file -> PIF.GUID? in
@@ -619,30 +632,36 @@
     /// Moves Metal sources from Compile Sources to Copy Bundle Resources (see
     /// ``XcodeProjTranslator/Options/MetalSources/copy``).
     private func copyMetalSources(in phases: inout [PIF.BuildPhase], target: PBXTarget) {
-      let metal = "sourcecode.metal"
-      var metalFiles: Set<PIF.GUID> = []
-      for file in loaded.project.mainGroup.map(Self.fileReferences) ?? [] {
-        let type = file.lastKnownFileType ?? file.explicitFileType ?? FileTypes.identifier(forPath: file.path ?? "")
-        if type == metal { metalFiles.insert(loaded.guid(file)) }
-      }
-      for file in synchronizedFolders.values.joined() where file.fileType == metal {
-        metalFiles.insert(file.guid)
-      }
-
-      var moved: [PIF.BuildFile] = []
-      for index in phases.indices where phases[index].kind == .sources {
-        phases[index].buildFiles.removeAll { file in
-          guard case .file(let guid) = file.reference, metalFiles.contains(guid) else { return false }
-          moved.append(file)
-          return true
-        }
-      }
+      let moved = removeSources(ofType: "sourcecode.metal", from: &phases)
       guard !moved.isEmpty else { return }
       if let resources = phases.firstIndex(where: { $0.kind == .resources }) {
         phases[resources].buildFiles += moved
       } else {
         phases.append(PIF.BuildPhase(guid: "\(loaded.guid(target))-metal-sources", kind: .resources, buildFiles: moved))
       }
+    }
+
+    /// Removes the build files of the given file type from every Compile
+    /// Sources phase, returning them.
+    private func removeSources(ofType fileType: String, from phases: inout [PIF.BuildPhase]) -> [PIF.BuildFile] {
+      var matching: Set<PIF.GUID> = []
+      for file in loaded.project.mainGroup.map(Self.fileReferences) ?? [] {
+        let type = file.lastKnownFileType ?? file.explicitFileType ?? FileTypes.identifier(forPath: file.path ?? "")
+        if type == fileType { matching.insert(loaded.guid(file)) }
+      }
+      for file in synchronizedFolders.values.joined() where file.fileType == fileType {
+        matching.insert(file.guid)
+      }
+
+      var removed: [PIF.BuildFile] = []
+      for index in phases.indices where phases[index].kind == .sources {
+        phases[index].buildFiles.removeAll { file in
+          guard case .file(let guid) = file.reference, matching.contains(guid) else { return false }
+          removed.append(file)
+          return true
+        }
+      }
+      return removed
     }
 
     private static func fileReferences(in group: PBXGroup) -> [PBXFileReference] {

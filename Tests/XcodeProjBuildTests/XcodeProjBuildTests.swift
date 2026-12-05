@@ -37,6 +37,14 @@ private func files(in reference: PIF.Reference, prefix: String = "") -> [PIF.GUI
   }
 }
 
+/// Collects log lines from `@Sendable` callbacks.
+final class LockedLines: @unchecked Sendable {
+  private let lock = NSLock()
+  private var lines: [String] = []
+  var value: [String] { lock.withLock { lines } }
+  func append(_ line: String) { lock.withLock { lines.append(line) } }
+}
+
 @Suite struct TranslationTests {
   @Test func summarisesProject() throws {
     let translated = try translateSample()
@@ -73,6 +81,17 @@ private func files(in reference: PIF.Reference, prefix: String = "") -> [PIF.GUI
 
     let sources = try phase(.sources, of: greeter).buildFiles
     #expect(sources.map(\.additionalCompilerOptions) == ["-DGREETER_FILE_FLAG=1"])
+  }
+
+  @Test func omitsDocumentationCatalogsUnlessAsked() throws {
+    // Greeter.docc is in Greeter's Compile Sources (as in Syphon); swift-build
+    // fails looking for docc when a target has one, so it's left out.
+    let byDefault = try target("Greeter", in: translateSample())
+    #expect(try phase(.sources, of: byDefault).buildFiles.count == 1)
+
+    let options = XcodeProjTranslator.Options(includeDocumentationCatalogs: true)
+    let withCatalogs = try target("Greeter", in: XcodeProjTranslator.translate(containerAt: sampleProject, options: options))
+    #expect(try phase(.sources, of: withCatalogs).buildFiles.count == 2)
   }
 
   @Test func linksProductsByTargetReference() throws {
@@ -236,6 +255,28 @@ private func files(in reference: PIF.Reference, prefix: String = "") -> [PIF.GUI
     } else {
       Issue.record("Expected trailing text")
     }
+  }
+
+  @Test func rendersEachDiagnosticOnce() {
+    let lines = LockedLines()
+    let renderer = EventRenderer(verbose: false, log: lines.append)
+    // swbuild follows each structured diagnostic with a legacy copy.
+    renderer.handle(.event(["kind": "error", "message": "docc is not absolute"]))
+    renderer.handle(.event(["kind": "buildDiagnostic", "message": "docc is not absolute"]))
+    renderer.handle(.event(["kind": "targetDiagnostic", "message": "only in the legacy stream"]))
+    #expect(lines.value == ["error: docc is not absolute", "only in the legacy stream"])
+    #expect(renderer.errors == ["error: docc is not absolute"])
+  }
+
+  @Test func disablesStepsWhoseXcodeToolsAreMissing() {
+    let onlyStatCache = { (tool: String) in tool == "clang-stat-cache" }
+    let (overrides, notes) = ToolFallback.overrides(adding: [:], isAvailable: onlyStatCache)
+    #expect(overrides == ["ENABLE_MODULE_VERIFIER": "NO"])
+    #expect(notes.count == 1)
+
+    // Explicit settings always win.
+    let explicit = ToolFallback.overrides(adding: ["ENABLE_MODULE_VERIFIER": "YES"], isAvailable: { _ in false })
+    #expect(explicit.overrides == ["ENABLE_MODULE_VERIFIER": "YES", "SDK_STAT_CACHE_ENABLE": "NO"])
   }
 
   @Test func parsesToolchainVersions() {

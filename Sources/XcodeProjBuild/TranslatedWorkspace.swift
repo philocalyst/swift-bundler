@@ -41,6 +41,18 @@ public struct TranslatedWorkspace: Sendable {
     projects.flatMap(\.targets)
   }
 
+  /// Whether swift-build will be asked to compile Metal shaders.
+  public var containsMetalSources: Bool {
+    func contains(_ reference: PIF.Reference) -> Bool {
+      switch reference {
+        case .file(let file): file.fileType == "sourcecode.metal"
+        case .group(let group), .variantGroup(let group), .versionGroup(let group):
+          group.children.contains(where: contains)
+      }
+    }
+    return workspace.projects.contains { contains(.group($0.groupTree)) }
+  }
+
   /// The diagnostics that affect building `targets` (and their dependencies).
   public func diagnostics(affecting targets: [TargetSummary]) -> [Diagnostic] {
     let names = Set(closure(of: targets).map(\.name))

@@ -27,9 +27,12 @@ struct XcodeProjBuilder: Builder {
     case ambiguousContainer([String])
     case noSuchProduct(String, available: [String])
     case missingProducts([String])
+    case invalidEnvironment(variable: String, value: String, expected: [String])
 
     var description: String {
       switch self {
+        case .invalidEnvironment(let variable, let value, let expected):
+          "\(variable)='\(value)' isn't one of \(expected.joined(separator: ", "))"
         case .noContainer(let directory):
           "No .xcworkspace or .xcodeproj in '\(directory.path)'"
         case .ambiguousContainer(let candidates):
@@ -42,16 +45,35 @@ struct XcodeProjBuilder: Builder {
     }
   }
 
+  /// Builder configurations can't carry options yet, so translation options
+  /// come from the environment, which builders inherit from Swift Bundler:
+  ///
+  /// - `XCODEPROJ_BUILDER_METAL_SOURCES`: `compile` (default) or `copy`.
+  static func translationOptions(_ environment: [String: String]) throws -> XcodeProjTranslator.Options {
+    var options = XcodeProjTranslator.Options()
+    let variable = "XCODEPROJ_BUILDER_METAL_SOURCES"
+    if let value = environment[variable], !value.isEmpty {
+      guard let metalSources = XcodeProjTranslator.Options.MetalSources(rawValue: value) else {
+        let expected = XcodeProjTranslator.Options.MetalSources.allCases.map(\.rawValue)
+        throw Error.invalidEnvironment(variable: variable, value: value, expected: expected)
+      }
+      options.metalSources = metalSources
+    }
+    return options
+  }
+
   static func build(_ context: some BuilderContext) async throws -> BuilderResult {
     let sources = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let container = try findContainer(in: sources)
-    let translated = try XcodeBuild.translate(container)
+    let translation = try translationOptions(ProcessInfo.processInfo.environment)
+    let translated = try XcodeBuild.translate(container, options: translation)
     let project = translated.projects.first
 
     var options = XcodeBuild.Options(
       container: container,
       derivedDataPath: context.buildDirectory.appendingPathComponent("DerivedData")
     )
+    options.translation = translation
     let targets = try context.requestedProducts.map { try target(producing: $0, in: translated) }
     options.targets = targets.isEmpty ? .all : .named(targets)
     // Swift Bundler's `debug`/`release` against Xcode's `Debug`/`Release`.
