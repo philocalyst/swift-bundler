@@ -14,8 +14,34 @@ import Foundation
 public struct _BuilderContextImpl: BuilderContext, Codable {
   public var buildDirectory: URL
 
-  public init(buildDirectory: URL) {
+  // Everything after `buildDirectory` was added later, so it's optional on
+  // the wire: older Swift Bundlers don't send it, and older builders ignore
+  // it (JSONDecoder skips unknown keys).
+  public var products: [String]?
+  public var configuration: String?
+  public var platform: String?
+  public var architectureNames: [String]?
+
+  public var requestedProducts: [String] { products ?? [] }
+  public var architectures: [String] { architectureNames ?? [] }
+
+  public init(
+    buildDirectory: URL,
+    products: [String]? = nil,
+    configuration: String? = nil,
+    platform: String? = nil,
+    architectures: [String]? = nil
+  ) {
     self.buildDirectory = buildDirectory
+    self.products = products
+    self.configuration = configuration
+    self.platform = platform
+    self.architectureNames = architectures
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case buildDirectory, products, configuration, platform
+    case architectureNames = "architectures"
   }
 
   enum Error: LocalizedError {

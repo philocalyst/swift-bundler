@@ -1098,6 +1098,7 @@ struct BundleCommand: ErrorHandledCommand {
           guard
             dependency.product.type == .dynamicLibrary
               || dependency.product.type == .staticLibrary
+              || dependency.product.type == .framework
           else {
             continue
           }
@@ -1154,6 +1155,18 @@ struct BundleCommand: ErrorHandledCommand {
             // dependencies etc)
             var buildContext = buildContext
             buildContext.genericContext.additionalArguments += additionalArgumentsFromBundler
+
+            // SwiftPM only searches the products directory for frameworks when
+            // a package has binary targets, so point the compilers and linker
+            // at it for framework products built by subprojects.
+            if dependencies.values.contains(where: { $0.product.type == .framework }) {
+              let path = productsDirectory.path
+              buildContext.genericContext.additionalArguments += [
+                "-Xswiftc", "-F", "-Xswiftc", path,
+                "-Xcc", "-F", "-Xcc", path,
+                "-Xlinker", "-F", "-Xlinker", path,
+              ]
+            }
 
             if context.bundler.bundler.requiresBuildAsDylib {
               _ = try await SwiftPackageManager.buildExecutableAsDylib(

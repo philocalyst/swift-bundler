@@ -30,4 +30,5 @@ That said, Swift Bundler doesn't lock you into any particular framework; everyth
 - <doc:metal-shaders>
 - <doc:mac-catalyst>
 - <doc:stand-alone-apps>
+- <doc:xcode-projects>
 - <doc:troubleshooting>

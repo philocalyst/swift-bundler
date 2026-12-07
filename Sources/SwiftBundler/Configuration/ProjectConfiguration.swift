@@ -232,6 +232,10 @@ struct ProjectConfiguration: Codable, Hashable, Sendable {
       case staticLibrary
       /// An executable product.
       case executable
+      /// A framework bundle (Apple platforms), such as those built by Xcode
+      /// projects. Embedded in apps like dynamic libraries, and put on the
+      /// framework search path when building the app.
+      case framework
     }
   }
 }
@@ -352,7 +356,7 @@ extension ProjectConfiguration.Product.Flat {
             case .windows:
               baseName = name
           }
-        case .executable:
+        case .executable, .framework:
           baseName = name
       }
     }
@@ -396,6 +400,8 @@ extension ProjectConfiguration.Product.Flat {
           case .linux, .android, .apple:
             fileExtension = ""
         }
+      case .framework:
+        fileExtension = ".framework"
     }
 
     let basePath = baseArtifactPath(whenNamed: name, platform: platform)

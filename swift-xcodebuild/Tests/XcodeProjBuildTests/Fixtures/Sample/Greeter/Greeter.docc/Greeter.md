@@ -1,0 +1,3 @@
+# ``Greeter``
+
+Greets people.

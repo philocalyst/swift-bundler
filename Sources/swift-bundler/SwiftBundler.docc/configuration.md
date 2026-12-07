@@ -107,7 +107,8 @@ builder = "CMakeBuilder"
 # `output_directory` depending on platform (see the overlay example for the
 # HelloWorld app above).
 [projects.cmakeproj.products.hello]
-# The type of product. One of `dynamicLibrary`, `staticLibrary` or `executable`.
+# The type of product. One of `dynamicLibrary`, `staticLibrary`, `executable`
+# or `framework` (see the "Xcode projects as dependencies" article).
 type = "dynamicLibrary"
 # The directory within the build directory to look for the built product. Swift
 # Bundler passes a build directory to the builder which the builder is expected
