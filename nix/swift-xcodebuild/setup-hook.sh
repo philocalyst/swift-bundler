@@ -22,16 +22,17 @@ swiftXcodebuildBuildPhase() {
     runHook preBuild
 
     local flagsArray=(
-        -noProvision
         -derivedDataPath "$NIX_BUILD_TOP/swift-xcodebuild/DerivedData"
         -productsPath "$NIX_BUILD_TOP/swift-xcodebuild/Products"
         CODE_SIGNING_ALLOWED=NO
         # Nix packages are per system (and its compiler-rt is single-arch),
         # while Release configurations usually build universal binaries.
         "ARCHS=$(uname -m)"
-        # Room for install_name_tool to write store paths into binaries.
-        'OTHER_LDFLAGS=$(inherited) -headerpad_max_install_names'
     )
+    if [ "$(uname)" = Darwin ]; then
+        # Room for install_name_tool to write store paths into binaries.
+        flagsArray+=('OTHER_LDFLAGS=$(inherited) -headerpad_max_install_names')
+    fi
     concatTo flagsArray swiftXcodebuildFlags
 
     echoCmd 'swift-xcodebuild flags' "${flagsArray[@]}"
@@ -46,9 +47,12 @@ swiftXcodebuildBuildPhase() {
 # Gives a Mach-O dylib (or a framework's binary) its installed path as its id.
 _swiftXcodebuildFixId() {
     local binary
+    [ "$(uname)" = Darwin ] || return 0
     binary=$(readlink -f "$1")
-    # Only dylibs (including framework binaries) have an id; skip the rest.
-    [ -n "$(otool -D "$binary" 2>/dev/null | tail -n +2)" ] || return 0
+    # Only dylibs (including framework binaries) have an id. Static archives
+    # and static frameworks don't: `otool -D` lists an archive's members, so
+    # check the Mach-O file type instead.
+    otool -hv "$binary" 2>/dev/null | grep -qw DYLIB || return 0
     install_name_tool -id "$binary" "$binary"
 }
 

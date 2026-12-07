@@ -12,14 +12,38 @@ Some libraries, particularly macOS frameworks like
 project. Swift Bundler can build them as subprojects using the
 `XcodeProjBuilder` builder, which translates the Xcode project into the format
 used by [swift-build](https://github.com/swiftlang/swift-build) (Xcode's
-open-source build system) and builds it with swift-build directly. Xcode isn't
-required; the Command Line Tools are enough.
+open-source build system) and builds it with swift-build, linked into the
+builder. Xcode isn't required; the Command Line Tools are enough.
+
+The builder lives in the `swift-xcodebuild` package, in the `swift-xcodebuild`
+directory of the Swift Bundler repository. It's a package of its own because
+swift-build needs macOS 14 and Swift 6.2 or newer, which Swift Bundler itself
+doesn't.
 
 ## Using an Xcode project as a subproject
 
-Add Swift Bundler as a dependency of your package (if it isn't already) so
-that its `XcodeProjBuilder` product is available, then declare the builder and
-the project in `Bundler.toml`:
+Swift Bundler builds named builders from your package, so add the
+`swift-xcodebuild` package as a dependency. SwiftPM can't depend on a
+subdirectory of a Git repository, so use a local checkout of Swift Bundler.
+Because swift-build requires macOS 14, your package has to declare macOS 14 or
+newer too:
+
+```swift
+// swift-tools-version:6.2
+let package = Package(
+  name: "MyApp",
+  platforms: [.macOS(.v14)],
+  dependencies: [
+    .package(path: "../swift-bundler/swift-xcodebuild"),
+  ],
+  targets: [
+    .executableTarget(name: "MyApp"),
+  ]
+)
+```
+*Package.swift*
+
+Then declare the builder and the project in `Bundler.toml`:
 
 ```toml
 [apps.MyApp]
@@ -45,13 +69,19 @@ type = "framework"
 Each product names a target of the Xcode project (or the product it builds,
 e.g. `Foo` for `libFoo.dylib`). The builder uses the workspace or project at
 the root of the project's source, and builds the requested targets for the
-platform, architectures and configuration (`debug` → `Debug`, `release` →
-`Release`) that Swift Bundler is building for.
+platform (including Mac Catalyst), architectures and configuration (`debug` →
+`Debug`, `release` → `Release`) that Swift Bundler is building for. With a
+Swift Bundler too old to say which products it needs, every target except
+unit and UI test bundles is built.
 
 `framework` products are copied next to your app's other build products and
 put on the compiler and linker's framework search paths, so `import Syphon`
 just works. They're embedded in the app's `Frameworks` directory like any
-other dynamic dependency.
+other dynamic dependency. Swift Bundler only embeds libraries and frameworks
+whose install names start with `@rpath/`, so the builder overrides
+`DYLIB_INSTALL_NAME_BASE` to `@rpath` (projects often install frameworks at
+`@executable_path/../Frameworks` or an absolute path). A project that sets
+`LD_DYLIB_INSTALL_NAME` itself keeps its install name.
 
 ## swift-xcodebuild
 
@@ -60,14 +90,17 @@ which is handy for checking that a project builds before adding it as a
 subproject, and in package managers:
 
 ```sh
+cd swift-bundler/swift-xcodebuild
 swift run swift-xcodebuild -project Syphon.xcodeproj -list
 swift run swift-xcodebuild -project Syphon.xcodeproj -target Syphon \
   -configuration Release -productsPath out CODE_SIGNING_ALLOWED=NO
 ```
 
-It supports `-project`, `-workspace`, `-target`, `-alltargets`, `-scheme`,
-`-configuration`, `-sdk`, `-arch`, `-derivedDataPath`, `NAME=value` build
-setting overrides and the `build`, `install` and `clean` actions, plus:
+It supports `-project`, `-workspace`, `-target`, `-alltargets`, `-scheme`
+(a workspace's or a project's shared schemes), `-configuration`, `-sdk`,
+`-destination` (its `platform` and `variant`), `-arch`, `-jobs`,
+`-derivedDataPath`, `NAME=value` build setting overrides and the `build`,
+`install`, `installhdrs`, `installapi`, `analyze` and `clean` actions, plus:
 
 - `-productsPath <dir>`: copy the built products into `<dir>`.
 - `-dumpPIF <file>`: write the translated project instead of building.
@@ -75,6 +108,24 @@ setting overrides and the `build`, `install` and `clean` actions, plus:
 - `-metalSources copy`: copy `.metal` files into the product's resources
   instead of compiling them (see below).
 - `-includeDocumentationCatalogs`: keep DocC catalogs (see below).
+
+The `docbuild` action is rejected: it needs DocC, which ships with Xcode.
+
+As with xcodebuild, products go where the projects' `SYMROOT` and `OBJROOT`
+put them (`build/` next to each project, by default) unless
+`-derivedDataPath` is given, and `-verbose` logs each task's command line in
+xcodebuild's format. Together with `-parallelizeTargets` and
+`-hideShellScriptEnvironment`, which are accepted and ignored, that's what
+CMake's Xcode generator relies on. To use the generator, put
+`swift-xcodebuild` on `PATH` as `xcodebuild` (with `-verbose`, which CMake
+needs to find the compilers), next to an `xcode-select` that prints the
+`Contents/Developer` directory of an `Xcode.app` with a `Contents/version.plist`:
+CMake reads the Xcode version from there.
+
+swift-xcodebuild and XcodeProjBuilder load swift-build's resources from the
+`SwiftBuild_*.bundle` directories (`*.resources` on Linux) that `swift build`
+puts next to them. To install either somewhere else, copy those directories
+along with it.
 
 ## Building without Xcode
 
@@ -99,19 +150,19 @@ Tools, a swift.org toolchain or Nix, some aren't, so builds adapt:
   Swift Bundler). This changes what the product contains, so it's never
   automatic.
 
-## Where swift-build comes from
+## Which toolchain is used
 
-The builder needs swift-build's `swbuild` command. It's found through
-`$SWBUILD`, `PATH` or the active Swift toolchain. If none of those has it, the
-swift-build release matching your Swift toolchain (6.2 or newer) is built from
-source once and cached. swift-build 6.4.1 or newer is recommended. Older
-releases can hang while probing the compiler.
+swift-build runs inside the builder (or `swift-xcodebuild`), so there's
+nothing to install separately. It builds with the toolchain whose `swiftc`
+comes first on `PATH`: Xcode's or the Command Line Tools' (swift-build finds
+those itself, as Xcode does), or a standalone toolchain such as swift.org's or
+Nix's.
 
 ## Nix
 
 `nix/swift-xcodebuild` packages `swift-xcodebuild` together with a setup hook
-that replaces `xcbuildHook`. It uses nixpkgs' swift-build and installs products
-by kind, with frameworks in `Library/Frameworks`:
+that replaces `xcbuildHook`. It installs products by kind, with frameworks in
+`Library/Frameworks`:
 
 ```nix
 stdenv.mkDerivation {
@@ -126,4 +177,4 @@ stdenv.mkDerivation {
 - Swift package dependencies of Xcode targets aren't supported yet. Targets
   using them fail with an explanatory error.
 - Compiling Metal shaders needs the Metal toolchain, which ships with Xcode.
-- There's no `docbuild` action.
+- There's no `docbuild` action (it needs DocC, which ships with Xcode).

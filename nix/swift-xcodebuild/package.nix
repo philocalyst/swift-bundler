@@ -3,18 +3,23 @@
 #   swift-xcodebuild = callPackage ./nix/swift-xcodebuild/package.nix { };
 #
 # Provides the `swift-xcodebuild` command and a setup hook (see
-# setup-hook.sh) that replaces xcbuildHook. swift-build itself comes from
-# nixpkgs (it's patched there to find tools in the store), so the tool is
-# wrapped to use that `swbuild` and never builds its own.
+# setup-hook.sh) that replaces xcbuildHook. swift-build runs in-process; it
+# comes prebuilt from nixpkgs, patched there to find its tools and resources
+# in the store.
 #
-# Only SwiftPM resolution needs the whole Swift Bundler dependency graph;
-# just swift-xcodebuild's own modules (and XcodeProj, PathKit, AEXML and
-# swift-argument-parser) are compiled. Regenerate ./generated after changing
-# Package.resolved:
+# The package is built with ./Package.swift rather than swift-xcodebuild's own
+# manifest, which also has the Swift Bundler builder (and so Swift Bundler's
+# whole dependency graph) and builds swift-build from source. Keep its
+# targets in step with that manifest, and regenerate ./generated (and
+# ./Package.resolved) when changing dependencies:
 #
+#   cp nix/swift-xcodebuild/Package.{swift,resolved} swift-xcodebuild/
+#   cd swift-xcodebuild
 #   nix shell nixpkgs#swift nixpkgs#swiftpm nixpkgs#swiftpm2nix -c sh -c \
 #     'swift package resolve && swiftpm2nix'
-#   mv nix/default.nix nix/workspace-state.json nix/swift-xcodebuild/generated/
+#   mv Package.resolved ../nix/swift-xcodebuild/
+#   rm -r ../nix/swift-xcodebuild/generated && mv nix ../nix/swift-xcodebuild/generated
+#   git checkout Package.swift Package.resolved
 {
   lib,
   stdenv,
@@ -22,33 +27,24 @@
   swiftpm,
   swiftpm2nix,
   swiftPackages,
-  makeBinaryWrapper,
-  # Releases before 6.4.1 deadlock while probing clang
-  # (swiftlang/swift-build#1315).
-  swift-build ? swiftPackages.swift-build,
 }:
 
 let
   generated = swiftpm2nix.helpers ./generated;
 in
-lib.warnIf (lib.versionOlder swift-build.version "6.4.1")
-  "swift-xcodebuild: swift-build ${swift-build.version} can hang while probing clang; use 6.4.1 or newer"
-  stdenv.mkDerivation
-{
+stdenv.mkDerivation {
   pname = "swift-xcodebuild";
   version = "0-unstable";
 
   src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ../../Package.swift
-      ../../Package.resolved
-      # SwiftPM checks that every target has sources, even ones not built
-      ../../Sources
-      ../../Plugins
-      ../../Tests
-    ];
+    root = ../../swift-xcodebuild;
+    fileset = lib.fileset.difference ../../swift-xcodebuild/Sources ../../swift-xcodebuild/Sources/XcodeProjBuilder;
   };
+
+  postPatch = ''
+    cp ${./Package.swift} Package.swift
+    cp ${./Package.resolved} Package.resolved
+  '';
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -56,13 +52,20 @@ lib.warnIf (lib.versionOlder swift-build.version "6.4.1")
   nativeBuildInputs = [
     swift
     swiftpm
-    makeBinaryWrapper
+  ];
+
+  # swift-build, and the packages whose modules its own modules import.
+  buildInputs = with swiftPackages; [
+    swift-argument-parser
+    swift-build
+    swift-driver
+    swift-llbuild
+    swift-system
+    swift-tools-protocols
+    swift-tools-support-core
   ];
 
   configurePhase = generated.configure;
-
-  # Skip the swift-syntax based schema generator.
-  env.SBUN_NO_SCHEMA_GEN = "1";
 
   swiftpmFlags = [
     "--product"
@@ -73,8 +76,6 @@ lib.warnIf (lib.versionOlder swift-build.version "6.4.1")
     runHook preInstall
 
     install -Dm755 "$(swiftpmBinPath)/swift-xcodebuild" "$out/bin/swift-xcodebuild"
-    wrapProgram "$out/bin/swift-xcodebuild" \
-      --set-default SWBUILD ${lib.getExe' swift-build "swbuild"}
 
     runHook postInstall
   '';
